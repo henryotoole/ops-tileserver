@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>rover — tile preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet"/>
+<style>
+  html, body, #map { margin: 0; height: 100%; width: 100%; }
+  #legend {
+    position: absolute; top: 10px; left: 10px; z-index: 1;
+    background: #111; color: #eee; font: 12px/1.6 system-ui, sans-serif;
+    padding: 10px 12px; border-radius: 6px; opacity: 0.92;
+  }
+  #legend b { display: block; margin-bottom: 4px; }
+  .sw { display: inline-block; width: 12px; height: 12px; margin-right: 6px;
+        vertical-align: middle; border-radius: 2px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="legend">
+  <b>rover (debug)</b>
+  <div><span class="sw" style="background:#2b6cb0"></span>water</div>
+  <div><span class="sw" style="background:#2f855a"></span>public_land</div>
+  <div><span class="sw" style="background:#4299e1"></span>waterway</div>
+  <div><span class="sw" style="background:#cbd5e0"></span>transportation</div>
+  <div><span class="sw" style="background:#000000"></span>railway</div>
+  <div><span class="sw" style="background:#dd6b20"></span>path</div>
+  <div><span class="sw" style="background:#9f7aea"></span>boundary</div>
+</div>
+<script>
+// Debug style: each rover layer drawn in a distinct color to show what data is
+// present. Explicit tile URL (not the TileJSON) so this works regardless of the
+// known TileJSON center/bounds artifact. Center set manually on Nashville.
+const map = new maplibregl.Map({
+  container: 'map',
+  center: [-86.78, 36.16],
+  zoom: 12,
+  hash: true,
+  style: {
+    version: 8,
+    sources: {
+      rover: {
+        type: 'vector',
+        tiles: ['https://tiles.theroot.tech/rover/{z}/{x}/{y}.mvt'],
+        minzoom: 3, maxzoom: 14,
+        attribution: '&copy; OpenStreetMap contributors (ODbL)'
+      }
+    },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': '#1a202c' } },
+      { id: 'water', type: 'fill', source: 'rover', 'source-layer': 'water',
+        paint: { 'fill-color': '#2b6cb0', 'fill-opacity': 0.7 } },
+      { id: 'public_land', type: 'fill', source: 'rover', 'source-layer': 'public_land',
+        paint: { 'fill-color': '#2f855a', 'fill-opacity': 0.4 } },
+      { id: 'waterway', type: 'line', source: 'rover', 'source-layer': 'waterway',
+        paint: { 'line-color': '#4299e1', 'line-width': 1 } },
+      { id: 'transportation', type: 'line', source: 'rover', 'source-layer': 'transportation',
+        paint: { 'line-color': '#cbd5e0',
+                 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 14, 2] } },
+      { id: 'railway', type: 'line', source: 'rover', 'source-layer': 'railway',
+        paint: { 'line-color': '#000000', 'line-width': 1.2, 'line-dasharray': [2, 2] } },
+      { id: 'path', type: 'line', source: 'rover', 'source-layer': 'path',
+        paint: { 'line-color': '#dd6b20', 'line-width': 1.3 } },
+      { id: 'boundary', type: 'line', source: 'rover', 'source-layer': 'boundary',
+        paint: { 'line-color': '#9f7aea', 'line-width': 1, 'line-dasharray': [3, 2] } }
+    ]
+  }
+});
+map.addControl(new maplibregl.NavigationControl());
+map.on('error', (e) => console.error('maplibre error:', e && e.error && e.error.message));
+</script>
+</body>
+</html>

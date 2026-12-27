@@ -1,0 +1,60 @@
+# tiles-traefik + pmtiles-serve: the only long-running part of the system.
+name: tiles
+
+services:
+  # ── Edge: TLS termination + routing for tiles.theroot.tech ──────────────
+  # Joins docex-ingress so the host's web_demux HAProxy forwards here
+  # (web_demux parses "tiles.theroot.tech" -> container name "tiles-traefik").
+  # Uses the FILE provider (not docker) so no Docker socket is mounted.
+  tiles-traefik:
+    image: traefik:v3.3
+    container_name: tiles-traefik
+    restart: unless-stopped
+    command:
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--providers.file.filename=/etc/traefik/dynamic.yml"
+      - "--providers.file.watch=true"
+      - "--certificatesresolvers.le.acme.email=${ACME_EMAIL}"
+      - "--certificatesresolvers.le.acme.storage=/letsencrypt/acme.json"
+      - "--certificatesresolvers.le.acme.httpchallenge=true"
+      - "--certificatesresolvers.le.acme.httpchallenge.entrypoint=web"
+    volumes:
+      - "./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro"
+      - "./traefik/letsencrypt:/letsencrypt"
+    networks:
+      - docex-ingress
+      - tiles-internal
+    depends_on:
+      - pmtiles-serve
+
+  # ── Tile server: serves every data/tiles/*.pmtiles by range-reading the
+  #    single archive. No files are unpacked to disk. ──────────────────────
+  pmtiles-serve:
+    build:
+      context: .
+      dockerfile: pmtiles.Dockerfile
+    image: ops-tileserver/pmtiles-serve:1.31.2
+    container_name: tiles-pmtiles
+    restart: unless-stopped
+    command: ["serve", "/tiles", "--port=8080", "--public-url=https://tiles.theroot.tech"]
+    volumes:
+      - "../data/tiles:/tiles:ro"
+    networks:
+      - tiles-internal
+
+  # ── Static preview/debug pages, served at /preview (e.g. rover/preview) ──
+  preview:
+    image: nginx:alpine
+    container_name: tiles-preview
+    restart: unless-stopped
+    volumes:
+      - "../rover/preview:/usr/share/nginx/html/preview:ro"
+    networks:
+      - tiles-internal
+
+networks:
+  docex-ingress:
+    external: true
+  tiles-internal:
+    driver: bridge

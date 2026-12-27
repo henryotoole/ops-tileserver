@@ -1,0 +1,70 @@
+# Operations
+
+Runbook for setup, regeneration, and running the stack. Run commands **from the repo root**
+unless noted. The big-file root is `/mnt/data_fast/tileserver_data`, reachable as `data/`.
+
+## First-time setup (fresh machine)
+
+1. **Data tree + symlink**
+   ```bash
+   mkdir -p /mnt/data_fast/tileserver_data/{sources/{osm,water,sentinel-2016},build,tiles}
+   ln -sfn /mnt/data_fast/tileserver_data data
+   ```
+2. **Toolbox image** (tilemaker/osmium/gdal/pmtiles; ~5–10 min compile)
+   ```bash
+   docker build -t ops-tileserver/tools:latest tools
+   ```
+3. **Prerequisites** (shared host infra, not created here): `web_demux` + the `docex-ingress`
+   bridge must be up, and `tiles.theroot.tech` must resolve publicly to this host (needed for
+   the Let's Encrypt cert — the first `serve` up fails cert issuance otherwise).
+4. **Env**: `cp serve/.env.example serve/.env` (optionally set `ACME_EMAIL`).
+5. **Bring up serving**
+   ```bash
+   cd serve && docker compose up -d        # first run obtains the TLS cert
+   ```
+
+## Regenerating `rover`
+
+```bash
+# 1. (optional) refresh the OSM source
+curl -fL -o data/sources/osm/tennessee-latest.osm.pbf \
+  https://download.geofabrik.de/north-america/us/tennessee-latest.osm.pbf
+# 2. edit rover/config.json and/or rover/process.lua
+# 3. build (see docs/rover.md for the full command)
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v /mnt/data_fast/tileserver_data:/data -v "$PWD/rover:/rover:ro" \
+  ops-tileserver/tools:latest \
+  tilemaker --input /data/sources/osm/tennessee-latest.osm.pbf \
+            --output /data/tiles/rover.pmtiles \
+            --config /rover/config.json --process /rover/process.lua
+# 4. serve the fresh tiles
+docker compose -f serve/docker-compose.yml up -d --force-recreate pmtiles-serve
+```
+
+Iterate the schema on a single-state extract (fast); build `us-latest` (slow, add
+`--store /data/build/tilemaker-store`) only when the schema settles.
+
+## Serving stack
+
+```bash
+cd serve
+docker compose up -d                                   # up
+docker compose down                                    # down (certs/volumes persist)
+docker compose logs -f tiles-traefik                   # ACME / routing logs
+docker compose up -d --build pmtiles-serve             # after editing pmtiles.Dockerfile
+docker compose up -d --force-recreate tiles-traefik    # after editing traefik/dynamic.yml
+```
+
+## Gotchas
+
+- **Route edits need a traefik recreate** — `dynamic.yml` is a single-file bind mount, so
+  `watch` misses in-place edits (see [serving.md](serving.md)).
+- **Any tileset (re)generation** — recreate `pmtiles-serve` so it serves the new file and
+  clears its tile cache.
+- **TileJSON bounds/center** — currently wrong for rover (a tilemaker bbox artifact); see
+  [rover.md](rover.md) "Known refinements" before trusting them.
+
+## Preview
+
+`https://tiles.theroot.tech/preview/` — the rover debug map. Edit `rover/preview/index.html`
+(served live by the `tiles-preview` container; no rebuild needed).

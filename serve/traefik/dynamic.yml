@@ -1,0 +1,62 @@
+# Traefik dynamic config (file provider). Routers/services/middlewares for the
+# single tiles backend. Static config (entrypoints, ACME resolver) is passed as
+# command args in docker-compose.yml.
+
+http:
+  routers:
+    # Static preview/debug pages at /preview (higher priority than the tile catch-all).
+    preview-secure:
+      rule: "Host(`tiles.theroot.tech`) && PathPrefix(`/preview`)"
+      entryPoints: ["websecure"]
+      service: preview
+      middlewares: ["cors"]
+      priority: 100
+      tls:
+        certResolver: le
+    preview-web:
+      rule: "Host(`tiles.theroot.tech`) && PathPrefix(`/preview`)"
+      entryPoints: ["web"]
+      service: preview
+      middlewares: ["to-https"]
+      priority: 100
+
+    # HTTPS: terminate TLS (Let's Encrypt), attach permissive CORS, proxy to pmtiles.
+    tiles-secure:
+      rule: "Host(`tiles.theroot.tech`)"
+      entryPoints: ["websecure"]
+      service: pmtiles
+      middlewares: ["cors"]
+      priority: 10
+      tls:
+        certResolver: le
+
+    # HTTP: redirect to HTTPS. (The ACME http-01 challenge on :80 is served by
+    # traefik's resolver and takes precedence over this router.)
+    tiles-web:
+      rule: "Host(`tiles.theroot.tech`)"
+      entryPoints: ["web"]
+      service: pmtiles
+      middlewares: ["to-https"]
+      priority: 10
+
+  middlewares:
+    to-https:
+      redirectScheme:
+        scheme: https
+        permanent: true
+    # Public, embeddable tiles: allow any origin. Tile fetches are simple GETs.
+    cors:
+      headers:
+        accessControlAllowOriginList: ["*"]
+        accessControlAllowMethods: ["GET", "HEAD", "OPTIONS"]
+        accessControlMaxAge: 86400
+
+  services:
+    pmtiles:
+      loadBalancer:
+        servers:
+          - url: "http://pmtiles-serve:8080"
+    preview:
+      loadBalancer:
+        servers:
+          - url: "http://preview:80"

@@ -1,0 +1,42 @@
+# ──────────────────────────────────────────────────────────────────────────
+# Recipe, not artifacts: this repo versions small text only. Everything big
+# and regenerable (tiles, source data, intermediates) lives under data/ on
+# /mnt/data_fast and never enters git.
+# ──────────────────────────────────────────────────────────────────────────
+
+# data/ is a machine-local symlink -> /mnt/data_fast/tileserver_data
+/data
+
+# Tile artifacts, source data, intermediates (belt-and-suspenders in case any
+# land outside data/)
+*.pmtiles
+*.mbtiles
+*.osm.pbf
+*.poly
+# coastline / water-polygon shapefiles
+*.shp
+*.dbf
+*.shx
+*.prj
+*.cpg
+*.qix
+
+# Serving runtime state (Let's Encrypt account key + issued certs — secretish)
+serve/traefik/acme.json
+serve/traefik/letsencrypt/
+
+# Secrets / local env
+.env
+.env.*
+!.env.example
+
+# Python (fetcher)
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Editor / OS
+.DS_Store
+*.swp
