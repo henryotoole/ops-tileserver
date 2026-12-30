@@ -54,9 +54,10 @@ settles.
 
 ## Preview
 
-`https://tiles.theroot.tech/preview/` renders rover with a debug style (each layer a distinct
-color). Source: `rover/preview/index.html`, served by the `tiles-preview` nginx container.
-For style design, point the public **Maputnik** editor at `https://tiles.theroot.tech/rover.json`.
+`https://tiles.theroot.tech/preview/` is **Map Studio** — a two-pane app showing the raw data
+(left) beside the styled render (right). Use it to design the rover style and to tell whether a
+map problem is a data or a style issue. See [map-studio.md](map-studio.md) and the `map-studio`
+skill. Source: `rover/preview/`, served by the `tiles-preview` nginx container.
 
 ## Known refinements
 

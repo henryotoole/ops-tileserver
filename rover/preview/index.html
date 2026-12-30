@@ -2,75 +2,157 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<title>rover — tile preview</title>
+<title>Map Studio — theroot.tech tiles</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet"/>
 <style>
-  html, body, #map { margin: 0; height: 100%; width: 100%; }
-  #legend {
-    position: absolute; top: 10px; left: 10px; z-index: 1;
-    background: #111; color: #eee; font: 12px/1.6 system-ui, sans-serif;
-    padding: 10px 12px; border-radius: 6px; opacity: 0.92;
+  html, body { margin: 0; height: 100%; font: 13px/1.5 system-ui, sans-serif; }
+  /* Two panes side by side, each a full-height MapLibre map. */
+  #studio { display: flex; height: 100%; }
+  .pane { position: relative; flex: 1 1 50%; min-width: 0; }
+  .pane + .pane { border-left: 2px solid #333; }
+  .map { position: absolute; inset: 0; }
+  .tag {
+    position: absolute; top: 10px; left: 10px; z-index: 2;
+    background: #111; color: #eee; padding: 5px 9px; border-radius: 5px;
+    font-weight: 600; letter-spacing: .02em; opacity: .92;
   }
-  #legend b { display: block; margin-bottom: 4px; }
-  .sw { display: inline-block; width: 12px; height: 12px; margin-right: 6px;
-        vertical-align: middle; border-radius: 2px; }
+  .tag small { display: block; font-weight: 400; opacity: .7; }
+  /* Left-pane controls: a toggle per source layer (Stage 1 data). */
+  #layers {
+    position: absolute; top: 56px; left: 10px; z-index: 2; max-height: calc(100% - 140px);
+    overflow: auto; background: #111; color: #eee; padding: 8px 10px; border-radius: 6px; opacity: .92;
+  }
+  #layers label { display: block; white-space: nowrap; cursor: pointer; }
+  #layers input { vertical-align: middle; margin-right: 6px; }
+  #layers .fields { color: #8aa; font-size: 11px; margin-left: 22px; }
+  /* Click-to-inspect readout. */
+  #inspect {
+    position: absolute; bottom: 10px; left: 10px; right: 10px; z-index: 2; max-height: 38%;
+    overflow: auto; background: #111; color: #eee; padding: 8px 10px; border-radius: 6px;
+    opacity: .94; display: none;
+  }
+  #inspect b { color: #6cf; }
+  #inspect .feat { border-top: 1px solid #333; padding-top: 5px; margin-top: 5px; }
+  #inspect .props { color: #cde; white-space: pre-wrap; }
+  #err { position: absolute; inset: 0; display: grid; place-items: center; background: #300;
+         color: #fbb; z-index: 5; padding: 20px; text-align: center; }
 </style>
 </head>
 <body>
-<div id="map"></div>
-<div id="legend">
-  <b>rover (debug)</b>
-  <div><span class="sw" style="background:#2b6cb0"></span>water</div>
-  <div><span class="sw" style="background:#2f855a"></span>public_land</div>
-  <div><span class="sw" style="background:#4299e1"></span>waterway</div>
-  <div><span class="sw" style="background:#cbd5e0"></span>transportation</div>
-  <div><span class="sw" style="background:#000000"></span>railway</div>
-  <div><span class="sw" style="background:#dd6b20"></span>path</div>
-  <div><span class="sw" style="background:#9f7aea"></span>boundary</div>
+<div id="studio">
+  <!-- LEFT: Stage 1 — the data as it sits in the tiles (source layers in black). -->
+  <div class="pane">
+    <div class="tag">DATA · Stage 1<small>what tiling produced — click a feature</small></div>
+    <div id="layers">loading schema…</div>
+    <div id="inspect"></div>
+    <div id="left" class="map"></div>
+  </div>
+  <!-- RIGHT: Stage 2 — the styled render from rover/style.json. -->
+  <div class="pane">
+    <div class="tag">STYLE · Stage 2<small>rover/style.json applied</small></div>
+    <div id="right" class="map"></div>
+  </div>
 </div>
+
 <script>
-// Debug style: each rover layer drawn in a distinct color to show what data is
-// present. Explicit tile URL (not the TileJSON) so this works regardless of the
-// known TileJSON center/bounds artifact. Center set manually on Nashville.
-const map = new maplibregl.Map({
-  container: 'map',
-  center: [-86.78, 36.16],
-  zoom: 12,
-  hash: true,
-  style: {
-    version: 8,
-    sources: {
-      rover: {
-        type: 'vector',
-        tiles: ['https://tiles.theroot.tech/rover/{z}/{x}/{y}.mvt'],
-        minzoom: 3, maxzoom: 14,
-        attribution: '&copy; OpenStreetMap contributors (ODbL)'
-      }
-    },
-    layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': '#1a202c' } },
-      { id: 'water', type: 'fill', source: 'rover', 'source-layer': 'water',
-        paint: { 'fill-color': '#2b6cb0', 'fill-opacity': 0.7 } },
-      { id: 'public_land', type: 'fill', source: 'rover', 'source-layer': 'public_land',
-        paint: { 'fill-color': '#2f855a', 'fill-opacity': 0.4 } },
-      { id: 'waterway', type: 'line', source: 'rover', 'source-layer': 'waterway',
-        paint: { 'line-color': '#4299e1', 'line-width': 1 } },
-      { id: 'transportation', type: 'line', source: 'rover', 'source-layer': 'transportation',
-        paint: { 'line-color': '#cbd5e0',
-                 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 14, 2] } },
-      { id: 'railway', type: 'line', source: 'rover', 'source-layer': 'railway',
-        paint: { 'line-color': '#000000', 'line-width': 1.2, 'line-dasharray': [2, 2] } },
-      { id: 'path', type: 'line', source: 'rover', 'source-layer': 'path',
-        paint: { 'line-color': '#dd6b20', 'line-width': 1.3 } },
-      { id: 'boundary', type: 'line', source: 'rover', 'source-layer': 'boundary',
-        paint: { 'line-color': '#9f7aea', 'line-width': 1, 'line-dasharray': [3, 2] } }
-    ]
+// Map Studio — two synced MapLibre maps over the SAME rover source.
+//  Left  = data inspector: every source layer drawn flat-black, toggleable, schema-driven
+//          from the TileJSON's vector_layers. Shows what Stage 1 (tiling) produced.
+//  Right = the real style (rover/style.json) applied. Shows Stage 2 (styling/render).
+// See ../../docs/map-studio.md. Tennessee-scoped tiles keep rebuilds fast.
+const TILEJSON = 'https://tiles.theroot.tech/rover.json';
+const TILE_URL = 'https://tiles.theroot.tech/rover/{z}/{x}/{y}.mvt';
+const STYLE_URL = './style.json';            // served at /preview/style.json (= rover/style.json)
+const SRC = 'rover';
+const CENTER = [-86.78, 36.16];              // Nashville (TileJSON bbox is a known artifact)
+const ZOOM = 12;
+
+const fail = (msg) => {
+  const d = document.createElement('div'); d.id = 'err';
+  d.textContent = msg; document.querySelector('.pane').appendChild(d);
+  console.error(msg);
+};
+
+// Build an inspector style: for each source layer add fill + line + circle layers in black.
+// A layer only paints its matching geometry, so the trio covers any geometry type without
+// our needing to know it; toggling a source layer flips all three.
+function inspectorStyle(vectorLayers) {
+  const layers = [{ id: 'bg', type: 'background', paint: { 'background-color': '#f4f4f2' } }];
+  for (const vl of vectorLayers) {
+    const s = vl.id;
+    layers.push(
+      { id: `${s}__fill`, type: 'fill', source: SRC, 'source-layer': s,
+        paint: { 'fill-color': '#000', 'fill-opacity': 0.18, 'fill-outline-color': '#000' } },
+      { id: `${s}__line`, type: 'line', source: SRC, 'source-layer': s,
+        paint: { 'line-color': '#000', 'line-width': 0.8 } },
+      { id: `${s}__circle`, type: 'circle', source: SRC, 'source-layer': s,
+        paint: { 'circle-radius': 2.2, 'circle-color': '#000' } },
+    );
   }
-});
-map.addControl(new maplibregl.NavigationControl());
-map.on('error', (e) => console.error('maplibre error:', e && e.error && e.error.message));
+  return {
+    version: 8,
+    sources: { [SRC]: { type: 'vector', tiles: [TILE_URL], minzoom: 3, maxzoom: 14 } },
+    layers,
+  };
+}
+
+// Keep two maps locked together without a feedback loop.
+function link(a, b) {
+  let busy = false;
+  const copy = (from, to) => from.on('move', () => {
+    if (busy) return; busy = true;
+    to.jumpTo({ center: from.getCenter(), zoom: from.getZoom(),
+                bearing: from.getBearing(), pitch: from.getPitch() });
+    busy = false;
+  });
+  copy(a, b); copy(b, a);
+}
+
+fetch(TILEJSON).then(r => r.json()).then(tj => {
+  const vls = tj.vector_layers || [];
+  if (!vls.length) fail('TileJSON has no vector_layers — inspector cannot build its toggles.');
+
+  const left = new maplibregl.Map({
+    container: 'left', style: inspectorStyle(vls), center: CENTER, zoom: ZOOM, hash: true });
+  const right = new maplibregl.Map({
+    container: 'right', style: STYLE_URL, center: CENTER, zoom: ZOOM });
+  left.addControl(new maplibregl.NavigationControl());
+  right.on('error', e => console.error('style pane:', e && e.error && e.error.message));
+  link(left, right);
+
+  // Source-layer toggles (built from the schema).
+  const box = document.getElementById('layers');
+  box.innerHTML = '<b>source layers</b>';
+  for (const vl of vls) {
+    const id = vl.id, fields = Object.keys(vl.fields || {});
+    const lab = document.createElement('label');
+    lab.innerHTML = `<input type="checkbox" checked data-sl="${id}">${id}` +
+      (fields.length ? `<div class="fields">${fields.join(', ')}</div>` : '');
+    box.appendChild(lab);
+  }
+  box.addEventListener('change', (e) => {
+    const sl = e.target.getAttribute('data-sl'); if (!sl) return;
+    const v = e.target.checked ? 'visible' : 'none';
+    for (const suf of ['__fill', '__line', '__circle']) {
+      if (left.getLayer(sl + suf)) left.setLayoutProperty(sl + suf, 'visibility', v);
+    }
+  });
+
+  // Click-to-inspect: show each hit feature's source layer + properties.
+  const panel = document.getElementById('inspect');
+  left.on('click', (e) => {
+    const feats = left.queryRenderedFeatures(e.point);
+    if (!feats.length) { panel.style.display = 'none'; return; }
+    panel.style.display = 'block';
+    panel.innerHTML = `<b>${feats.length}</b> feature(s) @ ${e.lngLat.lng.toFixed(5)}, ${e.lngLat.lat.toFixed(5)}` +
+      feats.slice(0, 8).map(f =>
+        `<div class="feat"><b>${f.sourceLayer}</b> · ${f.geometry.type}` +
+        `<div class="props">${JSON.stringify(f.properties, null, 1)}</div></div>`).join('');
+  });
+  left.getCanvas().style.cursor = 'crosshair';
+}).catch(err => fail('Could not load ' + TILEJSON + ' — ' + err));
 </script>
 </body>
 </html>

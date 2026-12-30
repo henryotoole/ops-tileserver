@@ -43,7 +43,9 @@ services:
     networks:
       - tiles-internal
 
-  # ── Static preview/debug pages, served at /preview (e.g. rover/preview) ──
+  # ── Map Studio: the two-pane data|style authoring app, served at /preview ──
+  #    (rover/preview/index.html + its canonical style.json; the right pane and
+  #    consuming apps load /preview/style.json).
   preview:
     image: nginx:alpine
     container_name: tiles-preview

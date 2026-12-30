@@ -1,7 +1,8 @@
-# Map Studio — AI-assisted map authoring (design note)
+# Map Studio — AI-assisted map authoring
 
-> **Status: design, not built.** This replaces the current single-pane `/preview`. It records
-> the agreed shape before implementation.
+> **Status: BUILT and SERVING** at `https://tiles.theroot.tech/preview/` (replaced the old
+> single-pane preview). Frontend: `rover/preview/index.html`; style: `rover/preview/style.json`;
+> operational loop: the `map-studio` skill under `.claude/`. This doc is the design/reference.
 
 A small, static, two-pane web app for authoring maps on `theroot.tech` tiles with an AI in the
 loop. It makes the two stages of map-making **visible side by side** so a human or an agent can
@@ -84,36 +85,38 @@ styled because the data isn't there, the left pane shows it, and the agent switc
 `process.lua` + a tile rebuild. The two panes keep "is this a data gap or a style gap?" a
 glance, not a guess.
 
-## New artifact: the project style
+## The project style artifact
 
-Stage 2 needs a real, versioned GL style — **none exists yet** (`rover/config.json` is the
-Tilemaker config, not a GL style). This flow introduces one, e.g. `rover/style.json`, tracked in
-git and served statically next to the app. It is the hand-off point: consuming MapLibre apps
-load the same `style.json`.
+Stage 2 needs a real, versioned GL style (`rover/config.json` is the Tilemaker config, not a GL
+style). The canonical style is **`rover/preview/style.json`** — tracked in git, co-located with
+the app, and bind-mounted into the serving container so it is served at `/preview/style.json`. It
+is the hand-off point: Map Studio's right pane **and** consuming MapLibre apps load the same file
+(`https://tiles.theroot.tech/preview/style.json`). It starts label-free (no `glyphs` dependency);
+add a glyphs source before any `symbol` layer.
 
-## Serving / wiring (replaces `/preview`)
+## Serving / wiring
 
-- **Replaces the current `/preview`.** Same mechanism: a static frontend served by the existing
-  `tiles-preview` nginx container (`serve/docker-compose.yml`), behind `tiles-traefik`. No new
-  container or backend — it's a browser app hitting the already-CORS-enabled tile endpoints.
-- The app's assets move from `rover/preview/` to a studio asset dir (name TBD); the compose bind
-  mount and the traefik route are repointed. The current debug `index.html` is effectively the
-  left pane's ancestor and can be scavenged for it.
-- **Route:** keep `/preview`, or rename to `/studio` (one traefik route edit + a
-  `--force-recreate tiles-traefik`; see [serving.md](serving.md) "Editing routes"). *Open item.*
+- **Served at `/preview`** (route kept, not renamed) by the existing `tiles-preview` nginx
+  container (`serve/docker-compose.yml`), behind `tiles-traefik`. No new container or backend —
+  it's a browser app hitting the already-CORS-enabled tile endpoints.
+- Assets stayed in `rover/preview/` (`index.html` + `style.json`); the single existing bind mount
+  serves both, so there was no compose/route churn. A style edit is picked up on browser refresh
+  (nginx serves the bind-mounted file live — no container action). The old debug `index.html` was
+  the left pane's ancestor.
 
-## The skill (follow-up)
+## The skill
 
-A project skill under `.claude/` for the AI-assisted map-creation flow. Trigger: the user wants
-to design/iterate a map's look. It routes the agent to:
-1. this app (the two panes), 2. the **stage-diagnosis table** above, 3. which file to edit for
-each stage (`style.json` vs `process.lua`) and the rebuild cost of each. The skill holds the
-*thread*; this doc holds the detail. Authoring it is a separate step after the app exists.
+`map-studio`, under `.claude/skills/`. Trigger: the user wants to design/iterate a map's look or
+change what it shows. It routes the agent to this app, the **stage-diagnosis table** above, and
+which file to edit per stage (`rover/preview/style.json` vs `rover/process.lua`) with each one's
+cost. The skill holds the *operational thread*; this doc holds the design.
 
-## Open items
+## Resolved decisions & possible next steps
 
-- Confirm `vector_layers` is present in the served TileJSON (drives the inspector).
-- Route name: `/preview` vs `/studio`.
-- Style-reload UX: hot-reload the right pane from the served `style.json`, or an in-page editor?
-  (Start with reload-on-refresh; an editor can come later.)
-- Where the canonical `style.json` lives (`rover/style.json`) and how consuming apps consume it.
+Decisions baked in: route **`/preview`**; inspector is **schema-driven** (the served TileJSON
+does expose `vector_layers`); canonical style at **`rover/preview/style.json`**; style refresh is
+**reload-on-refresh** (nginx serves it live).
+
+Possible later work (not blocking): an in-page style editor (vs. edit-file-and-refresh); a
+`glyphs` source + label layers; a draggable pane divider; generalizing the picker beyond `rover`
+to any served tileset.

@@ -82,5 +82,8 @@ docker compose up -d --force-recreate tiles-traefik    # after editing traefik/d
 
 ## Preview
 
-`https://tiles.theroot.tech/preview/` — the rover debug map. Edit `rover/preview/index.html`
-(served live by the `tiles-preview` container; no rebuild needed).
+`https://tiles.theroot.tech/preview/` — **Map Studio**, the two-pane data|style authoring app
+(see [map-studio.md](map-studio.md)). Edit `rover/preview/index.html` (the app) or
+`rover/preview/style.json` (the rover style); both are served live by the `tiles-preview`
+container, so a browser refresh is all you need — no rebuild. For the authoring loop, use the
+`map-studio` skill.

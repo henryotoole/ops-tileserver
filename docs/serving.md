@@ -23,7 +23,7 @@ project.
 | --------- | ----- | ---- |
 | `tiles-traefik` | `traefik:v3.3` | TLS (Let's Encrypt HTTP-01) + routing. On `docex-ingress` + `tiles-internal`. File provider. |
 | `tiles-pmtiles` | `ops-tileserver/pmtiles-serve` (go-pmtiles v1.31.2) | Serves `data/tiles/*.pmtiles` as `/{tileset}/{z}/{x}/{y}` + `/{tileset}.json`. Range-reads each single archive; nothing is unpacked. |
-| `tiles-preview` | `nginx:alpine` | Serves `rover/preview/` static pages at `/preview`. |
+| `tiles-preview` | `nginx:alpine` | Serves **Map Studio** (`rover/preview/`, incl. `style.json`) at `/preview`. See [map-studio.md](map-studio.md). |
 
 ## TLS & CORS
 
