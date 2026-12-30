@@ -44,6 +44,22 @@ docker compose -f serve/docker-compose.yml up -d --force-recreate pmtiles-serve
 Iterate the schema on a single-state extract (fast); build `us-latest` (slow, add
 `--store /data/build/tilemaker-store`) only when the schema settles.
 
+## Generating `sentinel-2016`
+
+Land-only z0–10 mirror of EOX cloudless 2016 via WMS. The mask steps are one-time; the fetch
+is resumable (Ctrl-C-safe). Full detail and the bulk-options rationale: [sentinel-2016.md](sentinel-2016.md).
+
+```bash
+make -C sentinel-2016 mask-fetch   # one-time: OSM land polygons (~958 MB)
+make -C sentinel-2016 mask         # one-time: rasterize -> landmask_z10.png
+make -C sentinel-2016 fetch        # land-only WMS pull -> MBTiles (a few hours; resumable)
+make -C sentinel-2016 convert      # -> data/tiles/sentinel-2016.pmtiles
+make -C sentinel-2016 serve        # recreate pmtiles-serve
+```
+
+Keep the `RATE` polite (free non-commercial service); a `BBOX="..."` run validates the whole
+pipeline in under a minute first.
+
 ## Serving stack
 
 ```bash

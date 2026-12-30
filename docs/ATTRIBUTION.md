@@ -23,6 +23,10 @@ the tiles are displayed.
   `Sentinel-2 cloudless 2016 by EOX IT Services GmbH — contains modified Copernicus Sentinel data 2016`
 - **Where**: the MapLibre frontend whenever the sentinel-2016 basemap is shown; and
   sentinel-2016's TileJSON `attribution`.
+- ⚠️ **BY applies to the rendered WMS/WMTS tiles we actually mirror.** EOX's *bulk original
+  GeoTIFFs* (the `s3://eox-s2maps` download) are licensed CC BY-**SA** 4.0 (share-alike). We do
+  not use that source; if the pipeline ever switches to it, the share-alike obligation attaches.
+  See [sentinel-2016.md](sentinel-2016.md) "Licensing & acquisition".
 
 ## In practice
 

@@ -16,7 +16,7 @@ one.
 | Tileset | Type | Zoom | Source | Status |
 | ------- | ---- | ---- | ------ | ------ |
 | `rover` | vector (MVT) | z3–14 (clients overzoom to ~21) | OpenStreetMap (ODbL) | **built** — proven on Tennessee; full US pending |
-| `sentinel-2016` | raster (RGB) | z0–11 | EOX Sentinel-2 cloudless 2016 (CC BY 4.0) | **planned** |
+| `sentinel-2016` | raster (RGB) | z0–10, land-only | EOX Sentinel-2 cloudless 2016 (CC BY 4.0) | **built & serving** — 609k tiles, WMS + land-mask |
 
 Served at `https://tiles.theroot.tech/<tileset>/{z}/{x}/{y}.<ext>`, with a TileJSON at
 `https://tiles.theroot.tech/<tileset>.json`.
@@ -36,7 +36,7 @@ exposes both over public HTTPS.
 ```mermaid
 flowchart LR
   osm["OpenStreetMap<br/>(Geofabrik extract)"] -->|Tilemaker| rover[(rover.pmtiles)]
-  eox["EOX cloudless 2016<br/>(WMTS pyramid)"] -->|fetch z0-11| sent[(sentinel-2016.pmtiles)]
+  eox["EOX cloudless 2016<br/>(WMS/WMTS)"] -->|WMS fetch z0-10, land-only| sent[(sentinel-2016.pmtiles)]
   rover --> pm
   sent --> pm
   subgraph serve["serve/ (always on)"]
