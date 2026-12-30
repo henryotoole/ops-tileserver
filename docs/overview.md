@@ -62,7 +62,8 @@ Nothing big ever enters git; tiles are fully regenerable from this recipe.
 | Doc | Covers |
 | --- | ------ |
 | [serving.md](serving.md) | the always-on serving stack and its wiring into `web_demux` |
+| [map-studio.md](map-studio.md) | **(design)** the two-pane AI-assisted map-authoring app that replaces `/preview` |
 | [rover.md](rover.md) | the OSM → vector pipeline and its schema |
-| [sentinel-2016.md](sentinel-2016.md) | the Sentinel-2 raster pipeline (planned) |
+| [sentinel-2016.md](sentinel-2016.md) | the Sentinel-2 raster pipeline (built & serving) |
 | [operations.md](operations.md) | runbook: setup, regeneration, serve up/down |
 | [ATTRIBUTION.md](ATTRIBUTION.md) | upstream data-license obligations |
