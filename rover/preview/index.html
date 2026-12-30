@@ -77,17 +77,22 @@ const fail = (msg) => {
 
 // Build an inspector style: for each source layer add fill + line + circle layers in black.
 // A layer only paints its matching geometry, so the trio covers any geometry type without
-// our needing to know it; toggling a source layer flips all three.
+// our needing to know it. Each layer is geometry-type filtered: a `fill` layer
+// would otherwise close a LineString into a synthetic ring and shade it, so fill
+// is pinned to polygons, line to lines, circle to points. Toggling flips all three.
 function inspectorStyle(vectorLayers) {
   const layers = [{ id: 'bg', type: 'background', paint: { 'background-color': '#f4f4f2' } }];
   for (const vl of vectorLayers) {
     const s = vl.id;
     layers.push(
       { id: `${s}__fill`, type: 'fill', source: SRC, 'source-layer': s,
+        filter: ['==', '$type', 'Polygon'],
         paint: { 'fill-color': '#000', 'fill-opacity': 0.18, 'fill-outline-color': '#000' } },
       { id: `${s}__line`, type: 'line', source: SRC, 'source-layer': s,
+        filter: ['==', '$type', 'LineString'],
         paint: { 'line-color': '#000', 'line-width': 0.8 } },
       { id: `${s}__circle`, type: 'circle', source: SRC, 'source-layer': s,
+        filter: ['==', '$type', 'Point'],
         paint: { 'circle-radius': 2.2, 'circle-color': '#000' } },
     );
   }
