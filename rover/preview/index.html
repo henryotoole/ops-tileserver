@@ -146,10 +146,18 @@ fetch(TILEJSON).then(r => r.json()).then(tj => {
   });
 
   // Click-to-inspect: show each hit feature's source layer + properties.
+  // Query a small pixel box, not a single point, so thin lines (railway,
+  // boundary) and points are hittable, not just large fills. Order so the
+  // precise target (point/line) lists above any fill it happens to sit on.
+  const HIT = 5; // px tolerance around the click
+  const RANK = { Point: 0, LineString: 1, Polygon: 2 };
   const panel = document.getElementById('inspect');
   left.on('click', (e) => {
-    const feats = left.queryRenderedFeatures(e.point);
+    const p = e.point;
+    const feats = left.queryRenderedFeatures(
+      [[p.x - HIT, p.y - HIT], [p.x + HIT, p.y + HIT]]);
     if (!feats.length) { panel.style.display = 'none'; return; }
+    feats.sort((a, b) => (RANK[a.geometry.type] ?? 3) - (RANK[b.geometry.type] ?? 3));
     panel.style.display = 'block';
     panel.innerHTML = `<b>${feats.length}</b> feature(s) @ ${e.lngLat.lng.toFixed(5)}, ${e.lngLat.lat.toFixed(5)}` +
       feats.slice(0, 8).map(f =>
